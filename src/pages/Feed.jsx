@@ -4,7 +4,8 @@ import axios from "../axios.js";
 import { AuthContext } from "../context/AuthContext.jsx";
 import PostCard from "../components/PostCard.jsx";
 import AddPost from "../components/AddPost.jsx";
-import { Loader, Sparkles, Users, Radio } from "lucide-react";
+import FeedSidebar from "../components/RightSidebar.jsx";
+import { Sparkles, Users, Radio } from "lucide-react";
 
 export default function Feed() {
   const { user } = useContext(AuthContext);
@@ -137,16 +138,18 @@ export default function Feed() {
       className="min-h-screen"
       style={{ backgroundColor: bgColors.primary }}
     >
+      <div className="mx-auto flex max-w-[1240px] justify-center gap-8 px-0 xl:px-6">
+        <section className="min-w-0 w-full max-w-[700px] flex-1">
       {/* Header */}
       <header 
         className="sticky top-0 backdrop-blur-xl z-10 border-b"
         style={{ 
-          backgroundColor: bgColors.primary,
+          backgroundColor: "color-mix(in srgb, var(--bg-primary) 94%, transparent)",
           borderColor: bgColors.border
         }}
       >
-        <div className="px-4 py-3">
-          <h1 className="text-xl font-display font-bold" style={{ color: bgColors.text }}>Home</h1>
+        <div className="px-5 py-4">
+          <h1 className="text-2xl font-display font-semibold" style={{ color: bgColors.text }}>Home</h1>
         </div>
         
         {/* Tabs */}
@@ -180,8 +183,8 @@ export default function Feed() {
       {/* Compose Post */}
       {user && (
         <div 
-          className="border-b p-4"
-          style={{ borderColor: bgColors.border }}
+          className="border-b px-5 py-5"
+          style={{ borderColor: bgColors.border, backgroundColor: bgColors.primary }}
         >
           <AddPost onNewPost={handleNewPost} />
         </div>
@@ -244,6 +247,9 @@ export default function Feed() {
             <p className="text-sm mt-1" style={{ color: bgColors.muted }}>Be the first to share something!</p>
           </motion.div>
         )}
+      </div>
+        </section>
+        <FeedSidebar />
       </div>
     </div>
   );

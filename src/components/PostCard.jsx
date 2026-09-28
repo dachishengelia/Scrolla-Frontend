@@ -1,4 +1,5 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "../axios.js";
@@ -13,9 +14,14 @@ import {
   Bookmark,
   BookmarkCheck,
   Trash2,
-  Link2
+  Link2,
+  ChevronLeft,
+  ChevronRight,
+  X
 } from "lucide-react";
 import { toast } from "react-toastify";
+import PostImageCarousel from "./PostImageCarousel.jsx";
+import { getPostImageUrls } from "../utils/postImageUrls.js";
 
 export default function PostCard({ post, onDelete, onUpdate }) {
   const { user } = useContext(AuthContext);
@@ -30,6 +36,30 @@ export default function PostCard({ post, onDelete, onUpdate }) {
   const [showMenu, setShowMenu] = useState(false);
   const [isHeartBurst, setIsHeartBurst] = useState(false);
   const [showImageModal, setShowImageModal] = useState(false);
+  const [modalImageIndex, setModalImageIndex] = useState(0);
+  const postImages = getPostImageUrls(post);
+
+  useEffect(() => {
+    if (!showImageModal) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setShowImageModal(false);
+      if (event.key === "ArrowLeft") {
+        setModalImageIndex((index) => (index + postImages.length - 1) % postImages.length);
+      }
+      if (event.key === "ArrowRight") {
+        setModalImageIndex((index) => (index + 1) % postImages.length);
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showImageModal, postImages.length]);
 
   const bgColors = { primary: 'var(--bg-primary)', secondary: 'var(--bg-secondary)', card: 'var(--bg-card)', text: 'var(--text-primary)', muted: 'var(--text-secondary)', border: 'var(--border)', accent: 'var(--accent-primary)', accentBlue: 'var(--accent-secondary)' };
 
@@ -216,7 +246,8 @@ export default function PostCard({ post, onDelete, onUpdate }) {
     });
   };
 
-  const isOwnPost = user?._id === post.author?._id;
+  const authorId = post.author?._id || post.author?.id;
+  const isOwnPost = (user?._id || user?.id) === authorId;
 
   return (
     <>
@@ -224,7 +255,7 @@ export default function PostCard({ post, onDelete, onUpdate }) {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="p-4 border-b cursor-pointer transition-colors"
+        className="px-5 py-5 border-b cursor-pointer transition-colors hover:bg-[var(--bg-secondary)]/35"
         style={{ 
           borderColor: bgColors.border,
           backgroundColor: bgColors.primary
@@ -234,7 +265,7 @@ export default function PostCard({ post, onDelete, onUpdate }) {
         <div className="flex gap-3">
           {/* Avatar */}
           <Link 
-            to={`/profile/${post.author?._id}`} 
+            to={authorId ? `/profile/${authorId}` : "/"} 
             onClick={(e) => e.stopPropagation()}
             className="flex-shrink-0"
           >
@@ -255,7 +286,7 @@ export default function PostCard({ post, onDelete, onUpdate }) {
             {/* Header */}
             <div className="flex items-center gap-2 flex-wrap">
               <Link 
-                to={`/profile/${post.author?._id}`} 
+                to={authorId ? `/profile/${authorId}` : "/"} 
                 onClick={(e) => e.stopPropagation()}
                 className="font-bold hover:underline"
                 style={{ color: bgColors.text }}
@@ -349,7 +380,7 @@ export default function PostCard({ post, onDelete, onUpdate }) {
             </p>
 
             {/* Post Image */}
-            {post.imageUrl && (
+            {postImages.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -358,15 +389,15 @@ export default function PostCard({ post, onDelete, onUpdate }) {
                 style={{ 
                   borderColor: bgColors.border
                 }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowImageModal(true);
-                }}
               >
-                <img
-                  src={post.imageUrl}
+                <PostImageCarousel
+                  images={postImages}
                   alt="Post content"
-                  className="w-full max-h-96 object-cover hover:scale-[1.02] transition-transform duration-300"
+                  imageClassName="w-full max-h-96 object-cover"
+                  onImageClick={(index) => {
+                    setModalImageIndex(index);
+                    setShowImageModal(true);
+                  }}
                 />
               </motion.div>
             )}
@@ -474,35 +505,67 @@ export default function PostCard({ post, onDelete, onUpdate }) {
 
       {/* Image Modal */}
       <AnimatePresence>
-        {showImageModal && post.imageUrl && (
+        {showImageModal && postImages.length > 0 && createPortal(
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
-            onClick={() => setShowImageModal(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Image ${modalImageIndex + 1} of ${postImages.length}`}
+            className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (event.target === event.currentTarget) setShowImageModal(false);
+            }}
           >
             <motion.button
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0 }}
-              className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-              onClick={() => setShowImageModal(false)}
+              type="button"
+              aria-label="Close image viewer"
+              className="absolute right-4 top-4 z-10 rounded-full bg-white/10 p-3 text-white transition-colors hover:bg-white/20"
+              onClick={(event) => { event.stopPropagation(); setShowImageModal(false); }}
             >
-              <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <X className="h-5 w-5" />
             </motion.button>
-            <motion.img
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              src={post.imageUrl}
-              alt="Post content"
-              className="max-w-[90vw] max-h-[90vh] object-contain rounded-xl"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </motion.div>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-16 py-16">
+              <img
+                src={postImages[modalImageIndex]}
+                alt={`Post image ${modalImageIndex + 1} of ${postImages.length}`}
+                className="pointer-events-auto max-h-[calc(100vh-8rem)] max-w-[calc(100vw-8rem)] select-none object-contain shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              />
+            </div>
+            {postImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-white/20 bg-black/40 p-3 text-white shadow-lg transition-colors hover:bg-black/70 sm:left-6"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setModalImageIndex((index) => (index + postImages.length - 1) % postImages.length);
+                  }}
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-white/20 bg-black/40 p-3 text-white shadow-lg transition-colors hover:bg-black/70 sm:right-6"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setModalImageIndex((index) => (index + 1) % postImages.length);
+                  }}
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
+                <span aria-live="polite" className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 text-sm text-white">
+                  {modalImageIndex + 1} / {postImages.length}
+                </span>
+              </>
+            )}
+          </motion.div>,
+          document.body
         )}
       </AnimatePresence>
     </>

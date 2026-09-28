@@ -41,7 +41,13 @@ export default function LogIn() {
         redirectByRole();
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Unexpected error during login");
+      const responseData = err.response?.data;
+      const apiMessage = typeof responseData === 'string'
+        ? responseData
+        : responseData?.message || responseData?.error;
+      setError(apiMessage || (err.response
+        ? `Login failed (${err.response.status}). Please check your email and password.`
+        : "Unexpected error during login"));
       setIsShake(true);
       setTimeout(() => setIsShake(false), 500);
     } finally {

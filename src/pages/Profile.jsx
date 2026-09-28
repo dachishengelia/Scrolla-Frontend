@@ -41,10 +41,9 @@ export default function Profile() {
 
   const bgColors = { primary: 'var(--bg-primary)', secondary: 'var(--bg-secondary)', card: 'var(--bg-card)', text: 'var(--text-primary)', muted: 'var(--text-secondary)', border: 'var(--border)', accent: 'var(--accent-primary)', accentBlue: 'var(--accent-secondary)' };
 
-  const isOwnProfile = currentUser?._id === userId || !userId;
-  
-  // Use current user's ID if no userId param is provided
-  const targetUserId = userId || currentUser?._id;
+  const requestedUserId = userId === "undefined" || userId === "null" ? null : userId;
+  const targetUserId = requestedUserId || currentUser?._id || currentUser?.id;
+  const isOwnProfile = currentUser?._id === targetUserId || currentUser?.id === targetUserId;
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -63,9 +62,13 @@ export default function Profile() {
       }
     };
 
-    if (targetUserId) {
-      fetchProfile();
+    if (!targetUserId) {
+      setError("Profile not found");
+      setLoading(false);
+      return;
     }
+
+    fetchProfile();
   }, [targetUserId]);
 
   useEffect(() => {

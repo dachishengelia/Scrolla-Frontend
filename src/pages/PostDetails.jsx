@@ -20,6 +20,8 @@ import {
   Sparkles
 } from "lucide-react";
 import { toast } from "react-toastify";
+import PostImageCarousel from "../components/PostImageCarousel.jsx";
+import { getPostImageUrls } from "../utils/postImageUrls.js";
 
 export default function PostDetails() {
   const { postId } = useParams();
@@ -43,6 +45,7 @@ export default function PostDetails() {
   const [replyLikes, setReplyLikes] = useState({});
 
   const postRef = useRef(null);
+  const postImages = getPostImageUrls(post);
 
   const bgColors = { primary: 'var(--bg-primary)', secondary: 'var(--bg-secondary)', card: 'var(--bg-card)', text: 'var(--text-primary)', text2: 'var(--text-secondary)', muted: 'var(--text-secondary)', border: 'var(--border)', accent: 'var(--accent-primary)', accentBlue: 'var(--accent-secondary)' };
 
@@ -321,7 +324,7 @@ export default function PostDetails() {
         >
           <div className="flex gap-2 md:gap-3">
             {/* Avatar */}
-            <Link to={`/profile/${post.author?._id}`} className="flex-shrink-0">
+            <Link to={post.author?._id || post.author?.id ? `/profile/${post.author._id || post.author.id}` : "/"} className="flex-shrink-0">
               <img
                 src={post.author?.avatar || `https://via.placeholder.com/48/E8622A/ffffff?text=${post.author?.username?.[0]?.toUpperCase() || "U"}`}
                 alt={post.author?.username}
@@ -332,7 +335,7 @@ export default function PostDetails() {
             <div className="flex-1 min-w-0">
               {/* Author Row */}
               <div className="flex items-center gap-1 md:gap-2 flex-wrap">
-                <Link to={`/profile/${post.author?._id}`} className="font-bold hover:underline text-sm md:text-base" style={{ color: bgColors.text }}>
+                <Link to={post.author?._id || post.author?.id ? `/profile/${post.author._id || post.author.id}` : "/"} className="font-bold hover:underline text-sm md:text-base" style={{ color: bgColors.text }}>
                   {post.author?.displayName || post.author?.username}
                 </Link>
                 <span className="text-xs md:text-sm" style={{ color: bgColors.muted }}>@{post.author?.username}</span>
@@ -346,9 +349,13 @@ export default function PostDetails() {
               </p>
               
               {/* Media */}
-              {post.imageUrl && (
+              {postImages.length > 0 && (
                 <div className="mt-3 md:mt-4 rounded-xl md:rounded-2xl overflow-hidden">
-                  <img src={post.imageUrl} alt="Post content" className="w-full max-h-[300px] md:max-h-[520px] object-cover" />
+                  <PostImageCarousel
+                    images={postImages}
+                    alt="Post content"
+                    imageClassName="w-full max-h-[300px] md:max-h-[520px] object-cover"
+                  />
                 </div>
               )}
               
@@ -518,7 +525,7 @@ export default function PostDetails() {
               style={{ borderColor: bgColors.border }}
             >
               <div className="flex gap-2 md:gap-3">
-                <Link to={`/profile/${reply.author?._id}`} className="flex-shrink-0">
+                <Link to={reply.author?._id || reply.author?.id ? `/profile/${reply.author._id || reply.author.id}` : "/"} className="flex-shrink-0">
                   <img
                     src={reply.author?.avatar || `https://via.placeholder.com/40/E8622A/ffffff?text=${reply.author?.username?.[0]?.toUpperCase() || "U"}`}
                     alt={reply.author?.username}
@@ -527,7 +534,7 @@ export default function PostDetails() {
                 </Link>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1 md:gap-2 flex-wrap">
-                    <Link to={`/profile/${reply.author?._id}`} className="font-semibold hover:underline text-sm" style={{ color: bgColors.text }}>
+                    <Link to={reply.author?._id || reply.author?.id ? `/profile/${reply.author._id || reply.author.id}` : "/"} className="font-semibold hover:underline text-sm" style={{ color: bgColors.text }}>
                       {reply.author?.displayName || reply.author?.username}
                     </Link>
                     <span className="text-xs" style={{ color: bgColors.muted }}>@{reply.author?.username}</span>

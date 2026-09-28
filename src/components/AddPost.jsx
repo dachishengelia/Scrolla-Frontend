@@ -8,7 +8,7 @@ import { toast } from "react-toastify";
 export default function AddPost({ onNewPost, onClose }) {
   const { user } = useContext(AuthContext);
   const [content, setContent] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const [imageUrls, setImageUrls] = useState([]);
   const [isDragOver, setIsDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -17,46 +17,58 @@ export default function AddPost({ onNewPost, onClose }) {
 
   const bgColors = { primary: 'var(--bg-primary)', secondary: 'var(--bg-secondary)', card: 'var(--bg-card)', text: 'var(--text-primary)', muted: 'var(--text-secondary)', border: 'var(--border)', accent: 'var(--accent-primary)', accentBlue: 'var(--accent-secondary)' };
 
-  const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
+  const uploadImages = async (files) => {
+    const selectedFiles = Array.from(files || []);
+    const remainingSlots = 16 - imageUrls.length;
+    if (selectedFiles.length === 0) return;
+    if (remainingSlots === 0) {
+      toast.error("A post can contain up to 16 images");
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image must be less than 5MB");
+    const filesToUpload = selectedFiles.slice(0, remainingSlots);
+    if (selectedFiles.length > remainingSlots) {
+      toast.info(`Only ${remainingSlots} more image${remainingSlots === 1 ? "" : "s"} can be added`);
+    }
+    if (filesToUpload.some(file => !file.type.startsWith("image/"))) {
+      toast.error("Please select image files only");
+      return;
+    }
+    if (filesToUpload.some(file => file.size > 5 * 1024 * 1024)) {
+      toast.error("Each image must be less than 5MB");
       return;
     }
 
     setUploading(true);
     const formData = new FormData();
-    formData.append("image", file);
+    filesToUpload.forEach(file => formData.append("images", file));
 
     try {
       const response = await axios.post("/api/posts/upload", formData, {
         withCredentials: true,
         headers: { "Content-Type": "multipart/form-data" }
       });
-      setImageUrl(response.data.imageUrl);
-      toast.success("Image uploaded successfully");
+      const uploadedUrls = response.data.imageUrls || [response.data.imageUrl].filter(Boolean);
+      setImageUrls(currentUrls => [...currentUrls, ...uploadedUrls].slice(0, 16));
+      toast.success(`${uploadedUrls.length} image${uploadedUrls.length === 1 ? "" : "s"} uploaded`);
     } catch (err) {
       console.error("Image upload error:", err);
-      toast.error(err.response?.data?.message || "Failed to upload image");
+      toast.error(err.response?.data?.message || "Failed to upload images");
     } finally {
       setUploading(false);
     }
   };
 
+  const handleImageUpload = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    uploadImages(files);
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      handleImageUpload({ target: { files: [file] } });
-    }
+    uploadImages(e.dataTransfer.files);
   };
 
   const handleDragOver = (e) => {
@@ -64,18 +76,18 @@ export default function AddPost({ onNewPost, onClose }) {
     setIsDragOver(true);
   };
 
-  const handleDragLeave = () => {
-    setIsDragOver(false);
+  const handleDragLeave = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setIsDragOver(false);
   };
 
-  const removeImage = () => {
-    setImageUrl("");
+  const removeImage = (index) => {
+    setImageUrls(currentUrls => currentUrls.filter((_, imageIndex) => imageIndex !== index));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!content.trim() && !imageUrl) {
+    if (!content.trim() && imageUrls.length === 0) {
       toast.error("Please add some content or an image");
       return;
     }
@@ -92,14 +104,15 @@ export default function AddPost({ onNewPost, onClose }) {
         "/api/posts",
         {
           content: content.trim(),
-          imageUrl: imageUrl || null
+          imageUrl: imageUrls[0] || null,
+          imageUrls
         },
         { withCredentials: true }
       );
 
       toast.success("Post published!");
       setContent("");
-      setImageUrl("");
+      setImageUrls([]);
       
       if (onNewPost) {
         onNewPost(response.data.post || response.data);
@@ -118,7 +131,7 @@ export default function AddPost({ onNewPost, onClose }) {
 
   const charactersLeft = 500 - content.length;
   const isOverLimit = charactersLeft < 0;
-  const canPost = (content.trim() || imageUrl) && !isOverLimit && !isSubmitting;
+  const canPost = (content.trim() || imageUrls.length > 0) && !isOverLimit && !isSubmitting && !uploading;
 
   // Character count ring calculation
   const maxChars = 500;
@@ -128,7 +141,7 @@ export default function AddPost({ onNewPost, onClose }) {
   const strokeDashoffset = circumference - (percentage / 100) * circumference;
 
   return (
-    <div className="w-full">
+    <div className="w-full" onDrop={handleDrop} onDragOver={handleDragOver} onDragLeave={handleDragLeave}>
       <div className="flex gap-3">
         <img
           src={user?.avatar || `https://via.placeholder.com/40/E8622A/ffffff?text=${user?.username?.[0]?.toUpperCase() || "U"}`}
@@ -152,30 +165,27 @@ export default function AddPost({ onNewPost, onClose }) {
           />
 
           {/* Image preview */}
-          {imageUrl && (
+          {imageUrls.length > 0 && (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="relative mt-3 rounded-2xl overflow-hidden border"
+              className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
               style={{ borderColor: bgColors.border }}
             >
-              <img
-                src={imageUrl}
-                alt="Uploaded"
-                className="w-full max-h-80 object-cover"
-              />
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={removeImage}
-                className="absolute top-2 right-2 p-2 rounded-full shadow-lg"
-                style={{ 
-                  backgroundColor: bgColors.card,
-                  color: bgColors.text
-                }}
-              >
-                <X className="w-5 h-5" />
-              </motion.button>
+              {imageUrls.map((url, index) => (
+                <div key={`${url}-${index}`} className="relative aspect-square overflow-hidden rounded-lg border" style={{ borderColor: bgColors.border }}>
+                  <img src={url} alt={`Post image ${index + 1}`} className="h-full w-full object-cover" />
+                  <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-xs text-white">{index + 1}/16</span>
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    aria-label={`Remove image ${index + 1}`}
+                    className="absolute right-1 top-1 rounded-full bg-black/65 p-1.5 text-white hover:bg-black/80"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
             </motion.div>
           )}
 
@@ -185,12 +195,9 @@ export default function AddPost({ onNewPost, onClose }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className="mt-3 border-2 border-dashed border-[var(--accent-primary)] rounded-2xl p-8 text-center bg-[var(--accent-primary)]/5"
-              onDrop={handleDrop}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
             >
               <Image className="w-12 h-12 text-[var(--accent-primary)] mx-auto mb-2" />
-              <p className="text-[var(--accent-primary)] font-medium">Drop image here</p>
+              <p className="text-[var(--accent-primary)] font-medium">Drop images here</p>
             </motion.div>
           )}
 
@@ -205,6 +212,7 @@ export default function AddPost({ onNewPost, onClose }) {
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                multiple
                 onChange={handleImageUpload}
                 className="hidden"
               />
@@ -212,10 +220,10 @@ export default function AddPost({ onNewPost, onClose }) {
                 whileHover={{ scale: 1.1, backgroundColor: 'color-mix(in srgb, var(--accent-primary) 12%, transparent)' }}
                 whileTap={{ scale: 0.9 }}
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
+                disabled={uploading || imageUrls.length >= 16}
                 className="p-2.5 rounded-full transition-colors"
                 style={{ color: bgColors.accent }}
-                title="Add image"
+                title={`Add images (${imageUrls.length}/16)`}
               >
                 {uploading ? (
                   <Loader className="w-5 h-5 animate-spin" />
@@ -223,6 +231,7 @@ export default function AddPost({ onNewPost, onClose }) {
                   <Image className="w-5 h-5" />
                 )}
               </motion.button>
+              <span className="text-xs" style={{ color: bgColors.muted }}>{imageUrls.length}/16</span>
               
               {/* GIF button */}
               <motion.button

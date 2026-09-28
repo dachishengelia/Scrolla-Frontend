@@ -24,6 +24,7 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const profileUserId = user?._id || user?.id;
 
   const bgColors = { primary: 'var(--bg-primary)', secondary: 'var(--bg-secondary)', card: 'var(--bg-card)', text: 'var(--text-primary)', muted: 'var(--text-secondary)', border: 'var(--border)', accent: 'var(--accent-primary)' };
 
@@ -33,7 +34,7 @@ export default function Sidebar() {
     { icon: Bell, label: "Notifications", path: "/notifications" },
     { icon: Mail, label: "Messages", path: "/messages" },
     { icon: Settings, label: "Settings", path: "/settings" },
-    ...(user ? [{ icon: User, label: "Profile", path: `/profile/${user._id}` }] : []),
+    ...(profileUserId ? [{ icon: User, label: "Profile", path: `/profile/${profileUserId}` }] : []),
   ];
 
   const isActive = (path) => {
@@ -49,28 +50,6 @@ export default function Sidebar() {
         borderColor: bgColors.border
       }}
     >
-      {/* Logo */}
-      <div className="p-4">
-        <Link to="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-[var(--accent-primary)] flex items-center justify-center shadow-lg group-hover:shadow-xl transition-shadow">
-            <svg viewBox="0 0 24 24" className="w-6 h-6 text-[var(--accent-foreground)]" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="3" />
-              <circle cx="12" cy="4" r="2" />
-              <circle cx="20" cy="12" r="2" />
-              <circle cx="12" cy="20" r="2" />
-              <circle cx="4" cy="12" r="2" />
-              <line x1="12" y1="7" x2="12" y2="9" />
-              <line x1="17" y1="12" x2="15" y2="12" />
-              <line x1="12" y1="15" x2="12" y2="17" />
-              <line x1="7" y1="12" x2="9" y2="12" />
-            </svg>
-          </div>
-          <span className="text-2xl font-display font-bold hidden lg:block" style={{ color: bgColors.text }}>
-            SCROLLA
-          </span>
-        </Link>
-      </div>
-
       {/* Navigation */}
       <nav className="flex-1 px-1 md:px-2 py-2">
         <ul className="space-y-1">
@@ -133,8 +112,8 @@ export default function Sidebar() {
       {/* User Card */}
       <div className="p-4">
         {user ? <div 
-          onClick={() => navigate(`/profile/${user?._id}`)}
-          className="flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all duration-200 hover:scale-[1.02]"
+          onClick={() => profileUserId && navigate(`/profile/${profileUserId}`)}
+          className={`flex items-center gap-3 p-3 rounded-xl transition-all duration-200 ${profileUserId ? "cursor-pointer hover:scale-[1.02]" : ""}`}
           style={{ 
             backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)'
           }}

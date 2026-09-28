@@ -1,186 +1,187 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { ThemeContext } from "../context/ThemeContext.jsx";
-import { 
-  TrendingUp, 
-  UserPlus, 
-  X,
-  ChevronRight,
-  Mic,
-  ArrowRight
-} from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Clock3, LoaderCircle, Newspaper, UserRoundPlus } from "lucide-react";
+import { toast } from "react-toastify";
 import axios from "../axios.js";
+import { AuthContext } from "../context/AuthContext.jsx";
 
 export default function RightSidebar() {
-  const { theme } = useContext(ThemeContext);
+  const { user } = useContext(AuthContext);
   const navigate = useNavigate();
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [trendingTopics, setTrendingTopics] = useState([]);
   const [suggestedUsers, setSuggestedUsers] = useState([]);
-  const [followingIds, setFollowingIds] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(Boolean(user));
+  const [followingIds, setFollowingIds] = useState(() => new Set());
 
-  const bgColors = { primary: 'var(--bg-primary)', secondary: 'var(--bg-secondary)', card: 'var(--bg-card)', text: 'var(--text-primary)', muted: 'var(--text-secondary)', border: 'var(--border)', accent: 'var(--accent-primary)', accentBlue: 'var(--accent-secondary)' };
+    const bgColors = { primary: 'var(--bg-primary)', secondary: 'var(--bg-secondary)', card: 'var(--bg-card)', text: 'var(--text-primary)', muted: 'var(--text-secondary)', border: 'var(--border)', accent: 'var(--accent-primary)', accentBlue: 'var(--accent-secondary)' };
 
-  // Trending topics from API (empty by default until loaded)
-  const trendingTopics = [];
+  useEffect(() => {
+    let isCurrent = true;
 
-  const handleFollow = async (userId) => {
+    axios.get("/api/trending?limit=3")
+      .then(({ data }) => {
+        if (isCurrent) setTrendingTopics(Array.isArray(data.trending) ? data.trending : []);
+      })
+      .catch(() => {
+        if (isCurrent) setTrendingTopics([]);
+      });
+
+    return () => { isCurrent = false; };
+  }, []);
+
+  useEffect(() => {
+    let isCurrent = true;
+    const userId = user?._id || user?.id;
+
+    if (!userId) {
+      setSuggestedUsers([]);
+      setLoadingUsers(false);
+      return () => { isCurrent = false; };
+    }
+
+    setLoadingUsers(true);
+    axios.get("/api/explore", {
+      params: { type: "people", limit: 4 },
+      withCredentials: true,
+    })
+      .then(({ data }) => {
+        if (isCurrent) setSuggestedUsers(Array.isArray(data.users) ? data.users : []);
+      })
+      .catch(() => {
+        if (isCurrent) setSuggestedUsers([]);
+      })
+      .finally(() => {
+        if (isCurrent) setLoadingUsers(false);
+      });
+
+    return () => { isCurrent = false; };
+  }, [user?._id, user?.id]);
+
+  const handleFollow = async (targetUser) => {
+    const targetId = targetUser._id || targetUser.id;
     try {
-      await axios.post(`/api/users/${userId}/follow`, {}, { withCredentials: true });
-      setFollowingIds(prev => [...prev, userId]);
-    } catch (err) {
-      console.error('Failed to follow user:', err);
+      await axios.post(`/api/users/${targetId}/subscribe`, {}, { withCredentials: true });
+      setFollowingIds((previous) => new Set(previous).add(targetId));
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not follow this account");
     }
   };
 
+    const sectionClass = "overflow-hidden rounded-lg border shadow-sm";
+    const sectionStyle = { backgroundColor: bgColors.card, borderColor: bgColors.border };
+
   return (
-    <>
-      {/* Toggle Button */}
-      <motion.button
-        onClick={() => setIsExpanded(!isExpanded)}
-        whileHover={{ scale: 1.1 }}
-        whileTap={{ scale: 0.9 }}
-        className="fixed right-0 top-1/2 -translate-y-1/2 z-50 p-2 rounded-l-lg shadow-lg border border-r-0"
-        style={{ 
-          backgroundColor: bgColors.card,
-          borderColor: bgColors.border,
-          color: bgColors.text
-        }}
-      >
-        <motion.div
-          animate={{ rotate: isExpanded ? 0 : 180 }}
-          transition={{ duration: 0.3, ease: "easeInOut" }}
-        >
-          <ChevronRight className="w-4 h-4" />
-        </motion.div>
-      </motion.button>
-
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.aside
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 320, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="w-80 h-screen fixed right-0 top-0 overflow-hidden border-l"
-            style={{ 
-              backgroundColor: bgColors.primary,
-              borderColor: bgColors.border
-            }}
-          >
-            <div className="p-4 space-y-4 h-full overflow-y-auto">
-              {/* Search Bar */}
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search SCROLLA..."
-                  className="w-full px-4 py-3 rounded-xl text-sm"
-                  style={{ 
-                    backgroundColor: bgColors.secondary,
-                    color: bgColors.text,
-                    border: `1px solid ${bgColors.border}`
-                  }}
-                  onFocus={() => navigate('/explore')}
-                />
-              </div>
-
-              {/* Trending Now */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-2xl p-4"
-                style={{ 
-                  backgroundColor: bgColors.card,
-                  border: `1px solid ${bgColors.border}`
-                }}
-              >
-                <div className="flex items-center gap-2 mb-4">
-                  <TrendingUp className="w-5 h-5" style={{ color: bgColors.accent }} />
-                  <h3 className="font-bold text-lg" style={{ color: bgColors.text }}>Trending Now</h3>
-                </div>
-                
-                <div className="space-y-3">
-                  {trendingTopics.length > 0 ? trendingTopics.map((topic, index) => (
-                    <motion.div
-                      key={topic.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      className="flex items-center justify-between cursor-pointer group"
-                      onClick={() => navigate(`/explore?hashtag=${topic.hashtag.slice(1)}`)}
-                    >
-                      <div>
-                        <p className="text-sm font-medium group-hover:text-[var(--accent-primary)] transition-colors" style={{ color: bgColors.text }}>
-                          {topic.hashtag}
-                        </p>
-                        <p className="text-xs" style={{ color: bgColors.muted }}>{topic.posts} posts</p>
-                      </div>
-                      <span className={`text-xs ${topic.trend === 'up' ? 'text-green-500' : 'text-red-500'}`}>
-                        {topic.trend === 'up' ? '↑' : '↓'}
-                      </span>
-                    </motion.div>
-                  )) : (
-                    <p className="text-sm text-center py-4" style={{ color: bgColors.muted }}>
-                      No posts for now
-                    </p>
-                  )}
-                </div>
-
-                <button 
-                  className="w-full mt-4 text-sm font-medium py-2 rounded-xl transition-colors"
-                  style={{ color: bgColors.accent }}
-                  onClick={() => navigate('/explore')}
-                >
-                  Show more
-                </button>
-              </motion.div>
-
-              {/* Who to Follow */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="rounded-2xl p-4"
-                style={{ 
-                  backgroundColor: bgColors.card,
-                  border: `1px solid ${bgColors.border}`
-                }}
-              >
-                <div className="flex items-center gap-2 mb-4">
-                  <UserPlus className="w-5 h-5" style={{ color: bgColors.accentBlue }} />
-                  <h3 className="font-bold text-lg" style={{ color: bgColors.text }}>Who to Follow</h3>
-                </div>
-                
-                <div className="space-y-3">
-                  <p className="text-sm text-center py-4" style={{ color: bgColors.muted }}>
-                    No suggestions for now
-                  </p>
-                </div>
-
-                <button 
-                  className="w-full mt-4 text-sm font-medium py-2 rounded-xl transition-colors flex items-center justify-center gap-1"
-                  style={{ color: bgColors.accent }}
-                  onClick={() => navigate('/explore?tab=people')}
-                >
-                  Explore more <ArrowRight className="w-4 h-4" />
-                </button>
-              </motion.div>
-
-              {/* Footer Links */}
-              <div className="pt-4 pb-8">
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs" style={{ color: bgColors.muted }}>
-                  <Link to="/about" className="hover:underline">About</Link>
-                  <Link to="/help" className="hover:underline">Help</Link>
-                  <Link to="/privacy" className="hover:underline">Privacy</Link>
-                  <Link to="/terms" className="hover:underline">Terms</Link>
-                  <Link to="/cookies" className="hover:underline">Cookies</Link>
-                </div>
-                <p className="text-xs mt-2" style={{ color: bgColors.muted }}>© 2026 SCROLLA</p>
-              </div>
+    <aside className="hidden w-[292px] shrink-0 xl:block">
+      <div className="sticky top-5 space-y-4 pb-8 pt-5">
+        <section className={sectionClass} style={sectionStyle}>
+          <div className="flex items-start justify-between border-b px-4 py-4" style={{ borderColor: bgColors.border }}>
+            <div>
+              <p className="text-[11px] font-semibold uppercase" style={{ color: bgColors.muted }}>From the Scrolla conversation</p>
+              <h2 className="mt-1 font-display text-lg font-semibold" style={{ color: bgColors.text }}>Today's News</h2>
             </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
-    </>
+            <Newspaper className="mt-1 h-5 w-5" style={{ color: bgColors.accent }} />
+          </div>
+          <div className="divide-y px-4" style={{ borderColor: bgColors.border }}>
+            {trendingTopics.length ? trendingTopics.map((topic, index) => {
+              const tag = topic.tag || topic.hashtag || "";
+              return (
+                <button
+                  type="button"
+                  key={tag || index}
+                  onClick={() => navigate(`/explore?hashtag=${encodeURIComponent(tag.replace(/^#/, ""))}`)}
+                  className="group flex w-full items-center gap-3 py-3 text-left"
+                >
+                  <span className="font-display text-sm text-[var(--text-secondary)]">0{index + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold transition-colors group-hover:text-[var(--accent-primary)]" style={{ color: bgColors.text }}>{tag}</span>
+                    <span className="mt-0.5 block text-xs" style={{ color: bgColors.muted }}>{topic.count} posts this week</span>
+                  </span>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 opacity-50 transition-opacity group-hover:opacity-100" style={{ color: bgColors.muted }} />
+                </button>
+              );
+            }) : (
+              <p className="py-5 text-sm" style={{ color: bgColors.muted }}>No trending stories just yet.</p>
+            )}
+          </div>
+          <Link to="/explore" className="block border-t px-4 py-3 text-sm font-semibold hover:underline" style={{ borderColor: bgColors.border, color: bgColors.accent }}>
+            Explore conversations
+          </Link>
+        </section>
+
+        <section
+          className="relative overflow-hidden rounded-lg border p-4 shadow-sm"
+          style={{
+            backgroundColor: "color-mix(in srgb, var(--accent-primary) 11%, var(--bg-card))",
+            borderColor: "color-mix(in srgb, var(--accent-primary) 28%, var(--border))",
+          }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[11px] font-bold uppercase" style={{ color: bgColors.accent }}>A little extra</span>
+            <BadgeCheck className="h-5 w-5" style={{ color: bgColors.accent }} />
+          </div>
+          <h2 className="mt-3 font-display text-xl font-semibold leading-tight" style={{ color: bgColors.text }}>Subscribe to Premium</h2>
+          <p className="mt-2 text-sm leading-relaxed" style={{ color: bgColors.muted }}>
+            Premium is in the works. More ways to make Scrolla your own are coming.
+          </p>
+          <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: bgColors.muted }}>
+            <Clock3 className="h-3.5 w-3.5" /> Coming soon
+          </span>
+        </section>
+
+        <section className={sectionClass} style={sectionStyle}>
+          <div className="flex items-center justify-between border-b px-4 py-4" style={{ borderColor: bgColors.border }}>
+            <h2 className="font-display text-lg font-semibold" style={{ color: bgColors.text }}>Who to Follow</h2>
+            <UserRoundPlus className="h-5 w-5" style={{ color: bgColors.accent }} />
+          </div>
+          <div className="divide-y px-4" style={{ borderColor: bgColors.border }}>
+            {!user ? (
+              <div className="py-4">
+                <p className="text-sm" style={{ color: bgColors.muted }}>Sign in to find people to follow.</p>
+                <Link to="/log-in" className="mt-3 inline-block text-sm font-semibold hover:underline" style={{ color: bgColors.accent }}>Sign in</Link>
+              </div>
+            ) : loadingUsers ? (
+              <div className="flex items-center gap-2 py-5 text-sm" style={{ color: bgColors.muted }}>
+                <LoaderCircle className="h-4 w-4 animate-spin" /> Finding people
+              </div>
+            ) : suggestedUsers.length ? suggestedUsers.map((suggestedUser) => {
+              const suggestedId = suggestedUser._id || suggestedUser.id;
+              const isFollowing = followingIds.has(suggestedId);
+              const name = suggestedUser.displayName || suggestedUser.username || "Scrolla member";
+              return (
+                <div key={suggestedId} className="flex items-center gap-3 py-3">
+                  <Link to={`/profile/${suggestedId}`} className="shrink-0" aria-label={`View ${name}'s profile`}>
+                    {suggestedUser.avatar ? (
+                      <img src={suggestedUser.avatar} alt="" className="h-10 w-10 rounded-full border object-cover" style={{ borderColor: bgColors.border }} />
+                    ) : (
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full border font-semibold" style={{ backgroundColor: "var(--bg-secondary)", borderColor: bgColors.border, color: bgColors.text }}>
+                        {name.slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                  </Link>
+                  <Link to={`/profile/${suggestedId}`} className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold hover:underline" style={{ color: bgColors.text }}>{name}</span>
+                    <span className="block truncate text-xs" style={{ color: bgColors.muted }}>@{suggestedUser.username}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={isFollowing}
+                    onClick={() => handleFollow(suggestedUser)}
+                    className="shrink-0 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:cursor-default disabled:opacity-60"
+                    style={{ color: isFollowing ? bgColors.muted : bgColors.text, borderColor: bgColors.border }}
+                  >
+                    {isFollowing ? "Following" : "Follow"}
+                  </button>
+                </div>
+              );
+            }) : (
+              <p className="py-5 text-sm" style={{ color: bgColors.muted }}>You're all caught up with the people here.</p>
+            )}
+          </div>
+          <Link to="/explore?tab=people" className="block border-t px-4 py-3 text-sm font-semibold hover:underline" style={{ borderColor: bgColors.border, color: bgColors.accent }}>
+            Find more people
+          </Link>
+        </section>
+      </div>
+    </aside>
   );
 }
